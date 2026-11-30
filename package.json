@@ -64,5 +64,16 @@
     "eve": {
       "vite": "$vite"
     }
+  },
+  "feltkitDemo": {
+    "flyApp": "eve-builder",
+    "include": [
+      "fleet/guestbin",
+      "fleet/reference"
+    ],
+    "vm": {
+      "size": "performance-2x",
+      "memory": "8gb"
+    }
   }
 }
