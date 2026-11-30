@@ -154,7 +154,7 @@ export const app = feltkit({
       routes: ["/_deployer/"],
       required: false,
       principal: { id: "component:deployer", roles: ["deployer"], displayName: "Deployer" },
-      credentials: ["vercel", "cloudflare", "fly", "appboundry", "deploy-feltdb"],
+      credentials: ["vercel", "cloudflare", "fly", "appboundry", "deploy-feltdb", "feltdb-account"],
       network: "egress",
       description: "Deploys verified FeltKit application artifacts with FeltKit's deployment (Vercel preferred).",
     },
