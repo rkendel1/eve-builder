@@ -241,8 +241,9 @@ export default defineComponent(async (ctx: ComponentContext) => {
         mkdirSync(join(artifact, ".vercel"), { recursive: true });
         // What `vercel link` records, settings included: a project that has never been deployed needs them on its first
         // deployment (Vercel: "projectSettings is required for new projects"). FeltKit's artifact brings its own
-        // container build (Dockerfile.vercel), so no framework, build or install command.
-        writeFileSync(join(artifact, ".vercel", "project.json"), JSON.stringify({ orgId: m.target.orgId, projectId: m.target.projectId, settings: { createdAt: Date.now(), framework: null, devCommand: null, installCommand: null, buildCommand: null, outputDirectory: null, rootDirectory: null, directoryListing: false } }));
+        // container build (Dockerfile.vercel): framework "container" (Vercel builds that Dockerfile; null, "Other", publishes
+        // an empty static site), with no build or install command.
+        writeFileSync(join(artifact, ".vercel", "project.json"), JSON.stringify({ orgId: m.target.orgId, projectId: m.target.projectId, settings: { createdAt: Date.now(), framework: "container", devCommand: null, installCommand: null, buildCommand: null, outputDirectory: null, rootDirectory: null, directoryListing: false } }));
       }
       const args = [platform, "deploy", "--dir", artifact, "--no-sign-in"];
       if (platform === "vercel") args.push("--environment", m.environment);
