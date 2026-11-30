@@ -452,3 +452,12 @@ mark { background: var(--mention); color: inherit; }
 .ef-keys td { padding: 6px 8px; border-top: 1px solid var(--line); vertical-align: top; }
 .ef-keys td:first-child { white-space: nowrap; }
 @media (max-width: 860px) { .ef-keys td:last-child { display: none; } }
+.ef-origin { margin: 6px 0 0; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--brand, #6b46c1) 9%, transparent); color: var(--ink, inherit); }
+.ef-origin code { font-size: .92em; }
+.org-apps { display: flex; gap: 2px; padding: 3px; margin-left: 12px; border-radius: 10px; background: rgba(255,255,255,.08); }
+.org-app { padding: 4px 10px; border-radius: 8px; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.75); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.org-app.on { background: rgba(255,255,255,.16); color: #fff; }
+.org-app:hover { color: #fff; }
+.org-eve { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px; background: rgba(139,108,255,.35); color: #fff; }
+@media (max-width: 720px) { .org-apps { display: none; } }
+.ef-secret { margin-top: 10px; padding: 10px; border: 1px dashed var(--line, #ccc); border-radius: 8px; display: grid; gap: 6px; } .ef-secret input { width: 100%; font-family: "JetBrains Mono", monospace; font-size: 12px; }

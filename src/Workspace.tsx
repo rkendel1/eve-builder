@@ -6,6 +6,7 @@ import { ThemeToggle } from "./theme";
 import { ago, Avatar, bytes, clock, day, Modal, useNow, type useToasts } from "./ui";
 import { BoardScreen, EveRequest, useEnsureEve } from "./Foundry";
 import { DeploymentCard, DeploymentsScreen, DeployTargets, OperatorSetup } from "./Deploy";
+import { MeetingsConnection } from "./Meet";
 
 type Toasts = ReturnType<typeof useToasts>;
 type Me = { id: string; displayName: string; handle: string };
@@ -144,7 +145,7 @@ export function WorkspaceView(props: { workspaceId: string; me: Me; live: boolea
           <div className="settings-view">
             <header className="conv-head"><button className="icon-btn back" onClick={() => setPane("nav")} aria-label="Back to conversations">‹</button><h1>{view === "settings" ? "Workspace settings" : "Your account"}</h1><button className="ghost small" onClick={() => setView("chat")}>Back to conversations</button></header>
             <div className="settings-body">
-              {view === "settings" ? <><section className="fk-section agent-box"><h3>EVE, the room agent</h3><p className="muted small">Mention <span className="mention">@eve</span> with an objective in any room. EVE plans it into tasks, runs each in its own Linux machine (unkernel), checks the results by running them, and answers in the thread. Everyone in the room sees the work under the message. {hasEve ? "EVE is in this workspace." : isAdmin ? "Adding EVE…" : "EVE joins the next time an admin opens this workspace."}</p></section><DeployTargets canManage={isAdmin} toasts={toasts} /><OperatorSetup toasts={toasts} /><TenantSettings /></> : <AccountSettings />}
+              {view === "settings" ? <><section className="fk-section agent-box"><h3>EVE, the room agent</h3><p className="muted small">Mention <span className="mention">@eve</span> with an objective in any room. EVE plans it into tasks, runs each in its own Linux machine (unkernel), checks the results by running them, and answers in the thread. Everyone in the room sees the work under the message. {hasEve ? "EVE is in this workspace." : isAdmin ? "Adding EVE…" : "EVE joins the next time an admin opens this workspace."}</p></section><DeployTargets canManage={isAdmin} toasts={toasts} /><MeetingsConnection canManage={isAdmin} toasts={toasts} /><OperatorSetup toasts={toasts} /><TenantSettings /></> : <AccountSettings />}
             </div>
           </div>
         ) : channelId ? (
@@ -182,6 +183,7 @@ function TopBar(props: { wsName: string; live: boolean; onSearch: (q: string) =>
     <header className="topbar">
       <button className="icon-btn nav-toggle" onClick={props.onNav} aria-label="Show conversations">☰</button>
       <div className="brand"><Logo /> <span className="brand-name">Multiplayer</span></div>
+      <OrgApps />
       <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) props.onSearch(q.trim()); }}>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${props.wsName}`} aria-label="Search messages" />
       </form>
@@ -768,3 +770,21 @@ async function openFile(client: ReturnType<typeof useFeltKit>, attachmentId: str
   const a = Object.assign(document.createElement("a"), { href: client.fileUrl(link), download: link.name });
   a.click();
 }
+
+/**
+ * The organization's applications: Multiplayer (here) and Meetings, separate apps with their own URLs, users and data,
+ * connected to the same organizational EVE. Meetings opens in its own tab.
+ */
+function OrgApps() {
+  const apps = useQueryState(api.meet.apps, {});
+  if (!apps.data) return null;
+  return (
+    <nav className="org-apps" aria-label="Your organization's applications">
+      <span className="org-app on" aria-current="page">Multiplayer</span>
+      <a className="org-app" href={apps.data.meetings.url} target="_blank" rel="noreferrer" title={apps.data.meetings.connected ? "Meetings, connected to EVE" : "Meetings (not connected to EVE in this workspace yet)"}>
+        Meetings ↗{apps.data.meetings.connected ? <span className="org-eve" title="EVE attends here too">◆ EVE</span> : null}
+      </a>
+    </nav>
+  );
+}
+

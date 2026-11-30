@@ -86,7 +86,8 @@ async function target(r: AuthorizeRequest): Promise<Target | null> {
  * collections are tenant-scoped, so another workspace's objective does not exist for it), and the roles decide what
  * it may do. EVE (its worker) and the fleet (component:fleet) take part without a participant profile.
  */
-const FOUNDRY = /^(foundry|fleet|reports|deploy):/;
+// meetings.call: the Meetings integration (feltkit/meet.ts), reached only from meet.* (expose: false).
+const FOUNDRY = /^(foundry|fleet|reports|deploy|meet):|^meetings\.call$/;
 
 export const authorize: AuthorizeHook = async (r) => {
   if (UNSCOPED.has(r.function)) return true;

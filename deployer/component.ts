@@ -214,7 +214,12 @@ export default defineComponent(async (ctx: ComponentContext) => {
 
       const built = await feltkit(["deploy", "--target", platform, "--yes", "--out", artifact], {}, STEP_TIMEOUT.build);
       log += `$ feltkit deploy --target ${platform}\n${built.output.slice(-4000)}\n`;
-      if (built.code !== 0) return fail("FAILED_PRECONDITION", `FeltKit did not build and verify the artifact:\n${failureOf(built.output, "BUILD_FAILED").message}`);
+      if (built.code !== 0) {
+        // FeltKit's own words, from its first error on: what to fix (the worker and EVE read this).
+        const clean = built.output.replace(/\x1b\[[0-9;]*m/g, "");
+        const at = clean.search(/✗|Error:|error:/);
+        return fail("FAILED_PRECONDITION", `FeltKit did not build and verify the artifact:\n${(at >= 0 ? clean.slice(at) : clean).trim().split("\n").slice(0, 25).join("\n").slice(0, 1800)}`);
+      }
       if (!(await progress("validating", `feltkit deploy --target ${platform}: built and boot-verified (@feltdb/feltkit ${pkg.version})`, pkg.version))) return;
       if (!REMOTE_DEPLOY.has(platform)) return settle("built");
 

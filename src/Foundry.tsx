@@ -90,10 +90,13 @@ export function EveRequest({ id, me, toasts }: { id: string; me: { id: string };
   const o = data?.objective;
   const mine = o?.requestedBy === me.id;
   // The asker's own session hands the request over as soon as it sees it (the message's sender, normally at once).
+  // A request EVE posted from another application (a meeting) waits for its person's explicit go-ahead instead:
+  // being in a meeting with EVE is not permission to start work.
   const auto = useRef(false);
+  const fromElsewhere = Boolean(o?.origin);
   useEffect(() => {
-    if (o?.status === "requested" && mine && !auto.current) { auto.current = true; void hand.run(); }
-  }, [o?.status, mine]);
+    if (o?.status === "requested" && mine && !fromElsewhere && !auto.current) { auto.current = true; void hand.run(); }
+  }, [o?.status, mine, fromElsewhere]);
   const elapsed = useElapsed(o?.createdAt ?? Date.now(), o?.finishedAt);
   if (!data) return d.error ? null : <div className="ef-request muted small">◆ EVE…</div>;
   const toggle = () => { const next = !open; setOpen(next); try { sessionStorage.setItem(key, next ? "1" : "0"); } catch { /* private window */ } };
@@ -103,12 +106,13 @@ export function EveRequest({ id, me, toasts }: { id: string; me: { id: string };
         <span className="ef-request-mark" aria-hidden>◆</span>
         <strong>EVE</strong>
         <Status status={o.status} />
-        <span className="muted small">{o.status === "requested" ? (mine ? "handing it to EVE…" : `waiting for ${data.requester?.displayName ?? "the asker"} to hand it over`) : `${elapsed} s · ${data.machines.length} machine${data.machines.length === 1 ? "" : "s"} · ${data.tasks.length} task${data.tasks.length === 1 ? "" : "s"} · ${data.checks.length} check${data.checks.length === 1 ? "" : "s"} · ${data.artifacts.length} file${data.artifacts.length === 1 ? "" : "s"}`}</span>
+        <span className="muted small">{o.status === "requested" ? (mine ? (fromElsewhere ? "waiting for your go-ahead" : "handing it to EVE…") : `waiting for ${data.requester?.displayName ?? "the asker"} to hand it over`) : `${elapsed} s · ${data.machines.length} machine${data.machines.length === 1 ? "" : "s"} · ${data.tasks.length} task${data.tasks.length === 1 ? "" : "s"} · ${data.checks.length} check${data.checks.length === 1 ? "" : "s"} · ${data.artifacts.length} file${data.artifacts.length === 1 ? "" : "s"}`}</span>
         <span className="grow" />
         {o.status === "requested" && mine ? <button className="small" disabled={hand.busy} onClick={() => { handingOver.delete(id); void hand.run(); }}>{hand.busy ? "Handing over…" : "Hand it to EVE"}</button> : null}
         {o.status === "running" || o.status === "requested" ? <button className="ghost small" onClick={() => void stop({ id }).catch(toasts.error)}>■ Stop</button> : null}
         <button className="ghost small" aria-expanded={open} onClick={toggle}>{open ? "Hide work ▴" : "Show work ▾"}</button>
       </div>
+      {o.origin ? <p className="ef-origin small">From <strong>Meetings</strong> · “{o.origin.meetingTitle ?? o.origin.meetingCode}” ({o.origin.meetingCode}){o.origin.actionId ? <> · action item <code>{o.origin.actionId}</code></> : null} · posted by EVE for {data.requester?.displayName ?? "its person"}, who hands it over here</p> : null}
       {o.summary ? <p className="ef-request-summary">{o.summary}</p> : null}
       {open ? (
         <div className="ef-request-body">

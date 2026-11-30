@@ -1,0 +1,105 @@
+{
+  "projects.list": {
+    "capability": "projects.list",
+    "tool": "projects_list",
+    "description": "List projects with their open and completed task counts.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "approval": "none"
+  },
+  "tasks.complete": {
+    "capability": "tasks.complete",
+    "tool": "tasks_complete",
+    "description": "Mark a task complete (done: true) or reopen it (done: false).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "done": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "done"
+      ]
+    },
+    "approval": "none"
+  },
+  "tasks.create": {
+    "capability": "tasks.create",
+    "tool": "tasks_create",
+    "description": "Add a task to a project.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 4000
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "projectId",
+        "title"
+      ]
+    },
+    "approval": "none"
+  },
+  "tasks.list": {
+    "capability": "tasks.list",
+    "tool": "tasks_list",
+    "description": "List the tasks in a project, open ones first.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "projectId"
+      ]
+    },
+    "approval": "none"
+  },
+  "tasks.note": {
+    "capability": "tasks.note",
+    "tool": "tasks_note",
+    "description": "Attach a text note to a task (stored with AppPort Services Files).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "taskId",
+        "text"
+      ]
+    },
+    "approval": "none"
+  }
+}

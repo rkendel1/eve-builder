@@ -45,7 +45,11 @@ const GUEST = [...GUEST_BASE, ...FOUNDRY];
 const MEMBER = [...GUEST, "channels.create", "channels.join", "channels.converse", "channels.manage", "plans.read", "activity.read", "deploy.read", "deploy.preview"];
 // Admins also bring EVE and the fleet into the workspace (FeltKit's activation of an agent's worker), choose which
 // deploy targets it may use, and deploy to production.
-const ADMIN = [...MEMBER, "agents.manage", "tenant.members.manage", "feltkit.workers.write", "deploy.manage", "deploy.production"];
+// Admins also connect the organization's Meetings (feltkit/meet.ts): they register Meetings as a worker here and delegate
+// to it, and to EVE, exactly what attending a meeting takes. Delegating needs holding: a person grants only what they may
+// call. The meet.* and eve.meetings.* functions themselves answer only workers (visibility "worker"), never a person.
+const MEETINGS = ["meetings.connect", "meetings.link", "meetings.attend", "feltkit.agent.delegated"];
+const ADMIN = [...MEMBER, "agents.manage", "tenant.members.manage", "feltkit.workers.write", "deploy.manage", "deploy.production", ...MEETINGS];
 const OWNER = [...ADMIN, "workspaces.seed", "tenant.*"];
 
 export const app = feltkit({
@@ -78,7 +82,10 @@ export const app = feltkit({
     // EVE, the controller (agent/, feltkit({ eve })): in a workspace it was activated in, it reads and operates
     // the fleet through the fleet.* capabilities, under the work grant of the person who gave it the objective.
     // It never reports what a machine did: only the fleet holds fleet.report.
-    eve: ["foundry.read", "fleet.read", "fleet.operate", "feltkit.agent.write", "deploy.read", "deploy.preview", "deploy.production"],
+    eve: ["foundry.read", "fleet.read", "fleet.operate", "feltkit.agent.write", "deploy.read", "deploy.preview", "deploy.production", "meetings.attend"],
+    // The organization's Meetings application, as a worker of this workspace (feltkit/meet.ts): it may only ask EVE to
+    // join, follow and leave a meeting (eve.meetings.*), under the work grant the admin who connected it issued.
+    "meetings-link": ["meetings.link", "feltkit.agent.delegated"],
     // The fleet component (fleet/component.ts): it owns the unkernel machines and reports what they did.
     fleet: ["foundry.read", "fleet.read", "fleet.report"],
     // The deployer component (deployer/component.ts): runs FeltKit's deployment on the trusted host and reports what the
@@ -89,7 +96,7 @@ export const app = feltkit({
   },
   auth: {
     accounts: { roles: ["person"], password: true, magicLink: true, email: { from: "auth@multiplayer.example" } },
-    tenant: { name: "workspace", roles: ["owner", "admin", "member", "guest", "agent", "eve", "fleet", "deployer"] },
+    tenant: { name: "workspace", roles: ["owner", "admin", "member", "guest", "agent", "eve", "fleet", "deployer", "meetings-link"] },
   },
   // Conversation policy: one function for every call (feltkit/_authz.ts).
   authorize,
@@ -135,7 +142,7 @@ export const app = feltkit({
       required: true,
       principal: { id: "component:fleet", roles: ["fleet"], displayName: "Fleet" },
       // FX's model key: Studio → Models (an OpenAI-compatible model), or `npx feltkit credential set xai`.
-      credentials: ["xai"],
+      credentials: ["xai", "ai-gateway"],
       network: "egress",
       description: "Boots unkernel machines, runs FX and verification commands in them, and reports evidence.",
     },
@@ -158,7 +165,7 @@ export const app = feltkit({
       displayName: "EVE",
       roles: ["eve"],
       tenantRole: "eve",
-      capabilities: ["fleet.*", "deploy.*"],
+      capabilities: ["fleet.*", "deploy.*", "meet.*"],
     },
   },
 });
@@ -384,6 +391,8 @@ export const objectives = app.collection("objectives", {
   channelId: s.optional(s.string()),
   messageId: s.optional(s.string()),
   requestedBy: s.optional(s.string()),
+  /** Requested from another application (feltkit/meet.ts): the meeting and action item it came from. */
+  origin: s.optional(s.object({ application: s.string(), meetingCode: s.string(), meetingTitle: s.optional(s.string()), actionId: s.optional(s.string()) })),
   /** Asked in the thread of an earlier objective: EVE may build on its files and deployments. */
   follows: s.optional(s.string()),
   accomplished: s.optional(s.boolean()),
@@ -539,3 +548,62 @@ export const deployments = app.collection("deployments", {
   publishedAt: s.optional(s.number()),
   reconciledAt: s.optional(s.number()),
 }, { ...WS, indexes: [{ fields: ["status"] }, { fields: ["requestedAt"] }, { fields: ["targetId"] }] });
+
+// ── Meetings (feltkit/meet.ts) ──────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * This workspace's connection to the organization's Meetings application, made by an admin: Meetings' worker here
+ * (`worker:meetings`) and the two work grants the admin issued, one to Meetings (it may ask EVE to join, follow and
+ * leave a meeting) and one to EVE (what attending takes: meet.*). Grant refs are references, not secrets.
+ */
+export const meetingLinks = app.collection("meetingLinks", {
+  workspaceId: s.string(),
+  worker: s.string(),
+  connectorGrant: s.string(),
+  eveDelegation: s.string(),
+  /** Where EVE posts work that people in a meeting ask for, to be handed over here. */
+  channelId: s.string(),
+  connectedBy: actor,
+  connectedAt: s.number(),
+  revokedAt: s.optional(s.number()),
+}, WS);
+
+/** EVE in one meeting: the delegated session Meetings started (eve.meetings.join), until it leaves. */
+export const meetingSessions = app.collection("meetingSessions", {
+  workspaceId: s.string(),
+  code: s.string(),
+  title: s.string(),
+  sessionId: s.string(),
+  requestedBy: s.object({ id: s.string(), name: s.string() }),
+  startedAt: s.number(),
+  endedAt: s.optional(s.number()),
+}, { ...WS, indexes: [{ fields: ["code"] }] });
+
+/**
+ * The organization's Meetings application, as EVE's own identity there (a Meetings agent session or API key holding
+ * Meetings' `agent` role, in this app's custody as credential-ref:meetings). Only meet.* call it, for EVE.
+ */
+const AppPortEnvelope = {
+  protocol: s.literal("appport/1"),
+  type: s.literal("request"),
+  requestId: s.string(),
+  capability: s.object({ name: s.string(), version: s.integer() }),
+  input: s.unknown(),
+};
+export const meetingsApp = app.integration("meetings", {
+  description: "The organization's Meetings application, as EVE (a registered agent there): attend, follow, speak, propose decisions, record action items and evidence.",
+  baseUrl: { env: "MEETINGS_URL", development: "http://127.0.0.1:3400" },
+  credential: "credential-ref:meetings",
+  timeoutMs: 15000,
+  operations: {
+    call: {
+      method: "POST",
+      path: "/appport",
+      input: AppPortEnvelope,
+      output: s.object({ ok: s.boolean(), output: s.optional(s.unknown()), error: s.optional(s.object({ code: s.string(), message: s.string() })) }),
+      effect: "consequential",
+      access: "meetings.attend",
+      expose: false,
+    },
+  },
+});
