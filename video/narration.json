@@ -1,32 +1,94 @@
 [
-  ["a1a", "We've all seen AI assistants added to applications. We've seen agents that write code, use tools, delegate tasks, and even build applications."],
-  ["a1b", "But I think there's a more interesting question. What if we stopped thinking about agents as features inside applications, and started building applications that people and agents could operate together?"],
-  ["a1c", "That's what we're exploring with Multiplayer. Multiplayer is a real-time collaborative workspace for people and AI agents. Workspaces, channels, direct messages, threads, files, presence, invitations, and roles: a shared environment for communication, coordination, and getting work done."],
-  ["a1d", "But the workspace is only the beginning. The interesting part is what happens when an agent can actually operate within an application, using the same capabilities that are available to the people using it."],
-  ["a2a", "Multiplayer is built on FeltKit, our application development platform at Boundry. That matters, because building an application involves a lot more than building its interface."],
-  ["a2b", "You need identity and authentication, data, application services, authorization, integrations, and the infrastructure to operate it all. Most teams assemble those foundations themselves, and then maintain them as the application grows."],
-  ["a2c", "FeltKit gives us that foundation. One command creates an application that already has accounts, workspaces, roles, a database, live queries, services, and a dashboard to operate it."],
-  ["a2d", "So our effort went into the product: the collaborative experience, the agent experience, and the execution capabilities that make Multiplayer different. We measured it. Of about six thousand lines of application code, less than a fifth started in FeltKit's starter. Underneath it, roughly half a million lines of platform code that we didn't have to write."],
-  ["a2e", "And FeltKit doesn't lock the application into one model or one agent. The application is independently useful. The infrastructure is reusable. And the products we build on it can evolve independently."],
-  ["a3a", "Now let's look at EVE. EVE participates in Multiplayer, but it isn't a chatbot bolted onto the interface. EVE is an agent runtime. Its job is to understand intent, plan work, coordinate execution, and evaluate outcomes."],
-  ["a3b", "Here, Ada asks EVE, in an ordinary channel, to build a launch countdown page as a FeltKit application, verify it, and deploy a preview to Vercel."],
-  ["a3c", "The important architectural decision is that EVE doesn't own the application. It doesn't keep its own copy of the data, its own implementation of every operation, or unrestricted access to everything the user can do."],
-  ["a3d", "Instead, the application exposes capabilities. These are Multiplayer's: provisioning a machine, running a task, verifying it, reviewing it, deploying it. EVE discovers them and operates through them, as itself, under a work grant from the person who asked. The application stays in control of its data, its permissions, and its operations."],
-  ["a4a", "EVE coordinates the work, but it doesn't pretend that reasoning about a task is the same as completing it. For execution, we use FX."],
-  ["a4b", "Each FX worker runs in its own isolated Linux machine: a real Linux kernel compiled to WebAssembly by unkernel, booted inside the application in about half a second. Workers create and modify real files there, and EVE runs commands against what they produce."],
-  ["a4c", "Here's the evidence. The machine that ran the work. The files the worker wrote, captured with their checksums. The commands EVE ran in the machine, with their exit codes. And EVE's review, which cites what it observed. A worker saying it's done is never acceptance."],
-  ["a4d", "This separation is intentional. The intelligence that decides what should happen is separate from the infrastructure that makes it happen. Models can change. Workers can change. The application, and the evidence, remain independently meaningful."],
-  ["a5a", "Here's where these decisions come together. Let's take something ordinary: deploying an application."],
-  ["a5b", "EVE requested a preview deployment of the verified artifact. It didn't use a special integration. It called the application's deploy capability, the same one a person uses. The capability checked the grant, validated the artifact, and handed it to FeltKit's own deployment: FeltKit built it, booted it to prove it serves, and ran its Vercel deploy."],
-  ["a5c", "Now Ada deploys the same artifact herself, from the same place. Same capability. Same authorization. Same kind of record. One deployment says it was initiated by EVE, acting for Ada, under her grant. The other says Ada."],
-  ["a5d", "The worker's machine never sees a deployment credential. FX produces the artifact; the authorized capability performs the external operation. And the result isn't a message saying something worked. It's a record: the URL, the provider's deployment id, every step, and the artifact's digest, connected to the work that produced it."],
-  ["a5e", "One note on this recording: we recorded without a Vercel account, so the final Vercel command is a stand-in that answers the way Vercel's does. Everything before it is real, including FeltKit's build and boot check. And here is that application, running from the artifact FeltKit built."],
-  ["a5f", "The agent doesn't get a special back door into the product. It operates through the same capabilities, and the same authority boundaries, as everyone else."],
-  ["a6a", "Multiplayer is one application built on this foundation. But EVE isn't designed to belong to Multiplayer."],
-  ["a6b", "This is a second application: FeltKit's task manager starter, with its own users, its own data, and its own roles. We gave it the same EVE agent definition, the very same file, and granted it this application's capabilities."],
-  ["a6c", "Ada asks EVE to complete a task, leave a note, and add a new task. EVE reads the project, completes the task, and adds the note, through this application's own capabilities. When it tries to create a task, the application refuses: here, the agent role can't create tasks. EVE reports the refusal instead of working around it. The application decided, not the agent."],
-  ["a6d", "That's the bigger opportunity. FeltKit makes it easier to build the applications. AppPort makes their capabilities available. AuthBoundry and FeltKit's grants carry the delegated authority. EVE coordinates the work. And the execution infrastructure produces real, inspectable results. Independent pieces that work together, rather than one enormous AI application that owns everything."],
-  ["a7a", "We started with a collaborative workspace, but the idea goes beyond collaboration. We're building applications that people and agents can operate together. Applications that keep ownership of their data and authority. Agents that can move across applications, without every product reinventing the agent runtime. And execution that produces real work and evidence, not just convincing responses."],
-  ["a7b", "Multiplayer is one demonstration of what this architecture makes possible. FeltKit is the foundation that helps us build it. And Boundry is the infrastructure that brings these pieces together."],
-  ["a7c", "Conversation becomes coordination. Agents become operators. Execution produces evidence."]
+ [
+  "m1a",
+  "This is Multiplayer: a real-time workspace for a team, and for the agents that work with it. Channels, threads, direct messages, files, presence, invitations and roles."
+ ],
+ [
+  "m1b",
+  "It's one of two applications in this demo. The other is Meetings. They're separate products, at their own addresses, with their own people and their own data. What connects them is one organizational agent: EVE."
+ ],
+ [
+  "m1c",
+  "One organization. Two applications. One EVE. Real work."
+ ],
+ [
+  "m2a",
+  "Both applications are built on FeltKit, our application platform at Boundry. One command creates an application that already has accounts, workspaces, roles, a database, live queries, services, and a dashboard to operate it."
+ ],
+ [
+  "m2b",
+  "We measured what that leaves for us to write. Meetings is about sixty-six hundred lines of application code, and only thirteen percent of it is infrastructure it had to build itself: video transport, presence and signaling. Underneath Multiplayer sits roughly half a million lines of published platform code that we did not have to write."
+ ],
+ [
+  "m2c",
+  "So our effort goes into the product, and into a question most applications don't ask yet: how should an agent take part?"
+ ],
+ [
+  "m3a",
+  "This is Meetings, at its own address. Video, screen sharing, chat and live captions in the browser. Agents attend as participants, with their own identity, never disguised as people."
+ ],
+ [
+  "m3b",
+  "An administrator registered EVE as one of the organization's agents. Now the host adds her to this meeting. That is all the host grants: attending this meeting. Not a repository, not deployments, not any other application."
+ ],
+ [
+  "m3c",
+  "Meetings asks Multiplayer, where EVE runs, to start her for this meeting, naming a grant the organization issued to Meetings. EVE joins, and everyone can see that she is an AI agent."
+ ],
+ [
+  "m4a",
+  "Grace states what they decided. EVE records it as a proposal: in Meetings, an agent cannot decide anything. It stays a proposal until a person confirms it."
+ ],
+ [
+  "m4b",
+  "Then Ada asks EVE for something concrete: build the launch countdown page, with tests, run them, and deploy a preview to Vercel."
+ ],
+ [
+  "m4c",
+  "EVE records the action item, assigned to herself, and posts the request to Multiplayer. She says so in the meeting. Nothing has run yet. Being in a meeting is not permission to do the work."
+ ],
+ [
+  "m5a",
+  "In Multiplayer, the request is waiting in the launch channel, marked as coming from that meeting and its action item. Only Ada can hand it over. When she does, EVE works under Ada's own grant, and no wider."
+ ],
+ [
+  "m5b",
+  "EVE plans the work and gives it to an FX worker in its own isolated Linux machine: a real Linux kernel, compiled to WebAssembly by unkernel, running inside this deployment. The worker writes the files."
+ ],
+ [
+  "m5c",
+  "The worker reports that it wrote the files, but could not run the tests. EVE does not take a worker's word either way. She runs the test suite herself, in the machine, and records the command with its exit code: six tests, six passing. Then she accepts the work, citing what she observed."
+ ],
+ [
+  "m6a",
+  "Deploying is an ordinary capability of the application, the same one a person uses. EVE calls it. FeltKit builds the app, boots it to prove it serves, gives it its own database, and deploys a preview to Vercel."
+ ],
+ [
+  "m6b",
+  "The worker's machine never sees a credential. The record holds Vercel's deployment id, the URL, every step, and the digest of exactly what was deployed. And this is the result, live on Vercel."
+ ],
+ [
+  "m7a",
+  "Back in Meetings, the action item now carries its evidence: the Vercel deployment, and the Multiplayer work that produced it. EVE did not mark it done. Its owner decides."
+ ],
+ [
+  "m7b",
+  "A meeting action became an authorized request. The request became verified work. And the work came back to where it started, with proof."
+ ],
+ [
+  "m8a",
+  "Here's what made that possible. Meetings and Multiplayer are independent FeltKit applications. EVE runs with the Multiplayer deployment, and Meetings reaches her only through delegated grants. Each application keeps its own data and enforces its own permissions. Every grant was issued by a person, and each can be revoked."
+ ],
+ [
+  "m8b",
+  "FeltKit is the foundation. AppPort exposes each application's capabilities. FeltKit's grants carry the delegated authority. EVE coordinates. FX and unkernel produce real, inspectable results."
+ ],
+ [
+  "m8c",
+  "We're not building an AI workspace. We're building the infrastructure for organizations where people and agents work together, across applications."
+ ],
+ [
+  "m8d",
+  "One organization. Two applications. One EVE. Real work."
+ ]
 ]

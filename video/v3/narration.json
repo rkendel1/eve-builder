@@ -1,0 +1,94 @@
+[
+ [
+  "n01",
+  "Everyone's building an AI assistant you can chat with in a shared app. We wanted to find out what happens when the agent belongs to the organization, works across separate apps, and actually does the work."
+ ],
+ [
+  "n02",
+  "This is Multiplayer, our team workspace. Channels, threads, DMs. The usual."
+ ],
+ [
+  "n03",
+  "Meetings is a completely separate app, with its own people and its own data. What they share is EVE, the organization's agent."
+ ],
+ [
+  "n04",
+  "Ada starts a call with Grace, and adds EVE. That's all the host gives her: a seat in this meeting."
+ ],
+ [
+  "n05",
+  "EVE joins as a visible AI participant, not disguised as a person. Meetings asked Multiplayer, where EVE runs, to start her, using a grant the organization issued."
+ ],
+ [
+  "n06",
+  "Grace calls the launch date. EVE writes it down as a proposal. In Meetings, agents propose. People decide."
+ ],
+ [
+  "n07",
+  "Then Ada asks for real work: build the countdown page, test it, and ship a preview to Vercel."
+ ],
+ [
+  "n08",
+  "EVE doesn't just start coding. She logs an action item for herself and sends the request to Multiplayer. Being in a meeting isn't permission to do the work."
+ ],
+ [
+  "n09",
+  "Over in Multiplayer, the request is waiting for Ada, tagged with the meeting it came from. She hands it over, and EVE works under Ada's own grant. Nothing wider."
+ ],
+ [
+  "n10",
+  "Here's where it gets different. EVE doesn't write the code. She's the coordinator. She plans the work, and hands each task to FX, a coding agent."
+ ],
+ [
+  "n11",
+  "And FX doesn't run in some cloud sandbox. Every task gets its own real Linux machine: unkernel, a Linux kernel compiled to WebAssembly, booted right inside the app. This one came up in a hundred and seventy-three milliseconds."
+ ],
+ [
+  "n12",
+  "FX writes real files and runs real commands in there, with no deploy keys inside. EVE watches the fleet and decides what counts as done."
+ ],
+ [
+  "n13",
+  "And done means evidence. This time, FX says it wrote everything, but couldn't run the tests. EVE doesn't take a worker's word either way. She runs the test suite herself, in the same machine. Six for six, exit code zero. That's what she accepts."
+ ],
+ [
+  "n14",
+  "Every step lands on the Board, grouped by request. You can follow the whole path: who asked, the grant that was checked, the machine that booted, what FX did, and what EVE verified."
+ ],
+ [
+  "n15",
+  "Each request to EVE is its own group. So with several going at once, or a few that failed earlier today, you can still follow every one, end to end, and filter by any part of the system."
+ ],
+ [
+  "n16",
+  "Deploying is just a capability of the app, the same one a person can click. FeltKit builds it, boots it to prove it serves, gives it its own database, and ships a Vercel preview."
+ ],
+ [
+  "n17",
+  "The worker's machine never touches a credential. And there it is, live on Vercel."
+ ],
+ [
+  "n18",
+  "Back in Meetings, the action item now carries the proof: the deployment, and the work behind it. EVE leaves it open. Ada decides when it's done."
+ ],
+ [
+  "n19",
+  "So what's actually different? This isn't an assistant bolted onto a chat. It's one agent the organization owns, working across independent apps, under grants that people issue and can revoke."
+ ],
+ [
+  "n20",
+  "The execution is real: Linux machines, real files, real commands. And so is the proof: exit codes and deployment records, not a model telling you it worked."
+ ],
+ [
+  "n21",
+  "It's all built on FeltKit, so each app stays small. Meetings is about sixty-six hundred lines, and only thirteen percent of that is plumbing. Under Multiplayer sit about half a million lines of platform we didn't have to write."
+ ],
+ [
+  "n22",
+  "Today EVE runs alongside Multiplayer, and Meetings reaches her only through grants. Next, she becomes her own service that any app can connect to."
+ ],
+ [
+  "n23",
+  "One organization. Two apps. One EVE. Real work."
+ ]
+]

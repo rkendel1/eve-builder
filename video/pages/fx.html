@@ -1,0 +1,27 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
+.wrap { height: 100%; padding: 96px 130px; display: flex; flex-direction: column; justify-content: center; gap: 48px; }
+h1 { font: 800 66px/1.1 "Inter Display"; margin: 0; }
+.flow { display: grid; grid-template-columns: 1fr 70px 1.55fr 70px 1fr; align-items: stretch; }
+.box { border: 2px solid #3a3550; border-radius: 26px; padding: 30px 32px; background: rgba(255,255,255,.03); }
+.box h3 { margin: 0 0 14px; font: 700 40px "Inter Display"; }
+.box p, .box li { margin: 0; font: 500 25px/1.5 "Inter"; color: var(--muted); }
+.box ul { margin: 0; padding-left: 1.1em; }
+.eve { border-color: #8b6cff; background: rgba(139,108,255,.10); } .eve h3 { color: #fff; }
+.vm { border-color: #5ee0b5; background: rgba(94,224,181,.06); } .vm h3 { color: #9fe8d0; }
+.fx { margin-top: 18px; border: 2px dashed #ffd59a; border-radius: 18px; padding: 16px 22px; } .fx b { color: #ffd59a; font: 700 30px "Inter Display"; }
+.ev h3 { color: #ffd59a; }
+.arrow { display: grid; place-items: center; font: 700 52px "Inter"; color: #6d6789; }
+.run { font: 500 23px "JetBrains Mono"; color: #9fe8d0; }
+</style></head><body><div class="wrap">
+<div class="kicker fade">How the work actually gets done</div>
+<h1 class="fade" style="animation-delay:.2s">EVE coordinates. FX does the work, in real Linux.</h1>
+<div class="flow">
+ <div class="box eve fade" style="animation-delay:.6s"><h3>EVE</h3><ul><li>plans the objective</li><li>assigns tasks to FX</li><li>runs the checks herself</li><li>accepts only on evidence</li><li>deploys through the app's capability</li></ul></div>
+ <div class="arrow fade" style="animation-delay:.9s">→</div>
+ <div class="box vm fade" style="animation-delay:1.1s"><h3>unkernel machine</h3><p>A real Linux kernel compiled to WebAssembly, booted inside the app's own process. One per task. 256 MiB, its own /work. No deploy keys inside.</p>
+  <div class="fx"><b>FX worker</b><p>a coding agent running inside that machine: writes the files, runs commands</p></div>
+  <p class="run" style="margin-top:18px">this run: Linux 7.3.4 aarch64 · booted in 173 ms</p></div>
+ <div class="arrow fade" style="animation-delay:1.4s">→</div>
+ <div class="box ev fade" style="animation-delay:1.6s"><h3>Evidence</h3><ul><li>every file, with its SHA-256</li><li>every command, with its exit code</li><li>this run: node --test, 6 of 6 pass, exit 0</li></ul></div>
+</div>
+</div></body></html>

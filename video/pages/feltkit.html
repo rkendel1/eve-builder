@@ -1,0 +1,20 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
+.wrap { height: 100%; padding: 110px 160px; display: flex; flex-direction: column; gap: 46px; }
+h1 { font: 800 70px/1.1 "Inter Display"; margin: 0; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; }
+.stat { border: 2px solid #3a3550; border-radius: 26px; padding: 34px 36px; background: rgba(255,255,255,.03); }
+.num { font: 800 84px/1 "Inter Display"; color: #c9bbff; }
+.stat:nth-child(2) .num { color: #9fe8d0; } .stat:nth-child(3) .num { color: #ffd59a; }
+.lbl { font: 500 28px/1.4 "Inter"; color: var(--ink); margin-top: 16px; }
+.src { font: 500 21px/1.4 "JetBrains Mono"; color: var(--muted); margin-top: 14px; }
+.foot { font: 500 24px/1.5 "Inter"; color: var(--muted); max-width: 70ch; }
+</style></head><body><div class="wrap">
+<div class="kicker fade">Built on FeltKit</div>
+<h1 class="fade" style="animation-delay:.2s">Effort goes into the product, not the plumbing.</h1>
+<div class="grid">
+ <div class="stat fade" style="animation-delay:.6s"><div class="num">6,574</div><div class="lbl">lines of application code in Meetings</div><div class="src">feltkit measure</div></div>
+ <div class="stat fade" style="animation-delay:.9s"><div class="num">13%</div><div class="lbl">of it infrastructure Meetings built itself: video transport, presence, signaling (865 lines)</div><div class="src">feltkit measure</div></div>
+ <div class="stat fade" style="animation-delay:1.2s"><div class="num">502,156</div><div class="lbl">lines of published platform JavaScript under Multiplayer, in 26 packages, reused</div><div class="src">docs/PROVENANCE.md</div></div>
+</div>
+<div class="foot fade" style="animation-delay:1.6s">Platform lines size what was reused; they are built code and do not compare with authored lines.</div>
+</div></body></html>
