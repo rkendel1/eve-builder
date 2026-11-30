@@ -263,7 +263,9 @@ function journalRow(e: any, objective: string): Row {
   const person = actorName(e.actor);
   const viaEve = (call: string): Hop[] => [{ lane: "EVE", text: `called ${call}` }, { lane: "FeltKit", text: "bridge → app function" }, { lane: "AppPort", text: "checked grant" }];
   switch (e.type) {
-    case "objective.requested": return { ...base, kind: "Asked in the room", tone: "people", hops: [{ lane: "People", who: person, text: "asked @eve" }, { lane: "FeltKit", text: "messages:send" }, { lane: "FeltDB", text: "recorded with the message" }], detail: d.text };
+    // Posted by EVE from a meeting (meet.request): it waits here for the person it is for to hand it over.
+    case "objective.requested": if (d.from?.application === "meetings") return { ...base, kind: "From a meeting", tone: "people", hops: [{ lane: "EVE", text: `posted the request from Meetings (${d.from.meetingCode ?? "a meeting"})` }, { lane: "FeltKit", text: "meet.request" }, { lane: "FeltDB", text: "recorded; waits for the go-ahead" }], detail: `${d.from.actionId ? `Action item ${d.from.actionId}: ` : ""}${d.text ?? ""}` };
+      return { ...base, kind: "Asked in the room", tone: "people", hops: [{ lane: "People", who: person, text: "asked @eve" }, { lane: "FeltKit", text: "messages:send" }, { lane: "FeltDB", text: "recorded with the message" }], detail: d.text };
     case "objective.started": return { ...base, kind: "Handed to EVE", tone: "people", hops: [{ lane: "People", who: person, text: "handed it over" }, { lane: "FeltKit", text: "one objective at a time" }, { lane: "FeltDB", text: "running" }] };
     case "eve.session": return { ...base, kind: "Session started", tone: "people", hops: [{ lane: "People", who: person, text: "started EVE's session" }, { lane: "FeltKit", text: "signed identity + work grant" }, { lane: "EVE", text: `session ${String(d.sessionId).slice(-8)}` }] };
     case "machine.provision": return { ...base, kind: "Capability call", tone: "call", hops: [...viaEve("fleet.machines.provision"), { lane: "FeltDB", text: "recorded work for the fleet" }, { lane: "Fleet", text: "claimed it" }], detail: `role: ${d.role}` };
@@ -358,7 +360,7 @@ function merge(journal: Row[], facts: Array<Row & { anchor?: string }>, types: s
 /** Board rows for the recent objectives the caller can see (or one): the journal and EVE's facts, newest first. */
 function useBoardRows(objectiveId?: string) {
   const client = useFeltKit();
-  const board = useQueryState(api.foundry.board, objectiveId ? { objectiveId, limit: 1 } : { limit: 6 });
+  const board = useQueryState(api.foundry.board, objectiveId ? { objectiveId, limit: 1 } : { limit: 12 });
   const [facts, setFacts] = useState<Record<string, EveFact[]>>({});
   const sessions = (board.data ?? []).filter((o: any) => o.sessionId).map((o: any) => `${o.sessionId}:${o.status}`).join(",");
 
@@ -373,24 +375,59 @@ function useBoardRows(objectiveId?: string) {
     return () => stops.forEach((s) => s());
   }, [client, sessions]);
 
-  const rows = useMemo(() => {
-    const all: Row[] = [];
+  // One group per objective (a request to EVE), newest first; its steps in the order they were recorded.
+  const groups = useMemo(() => {
+    const out: BoardGroup[] = [];
     for (const o of (board.data ?? []) as any[]) {
       const label = `${o.channelName ? `#${o.channelName} · ` : ""}${short(o.text, 90)}`;
       const journal = [...o.journal].sort((a: any, b: any) => a.seq - b.seq);
       const jr = journal.map((e: any) => journalRow(e, label));
       const fr = o.sessionId && facts[o.sessionId] ? factRows(facts[o.sessionId], label, o.sessionId) : [];
-      all.push(...merge(jr, fr, journal.map((e: any) => e.type)).map((r, i) => ({ ...r, order: i, oat: o.createdAt }) as any));
+      out.push({ id: o.id, text: o.text, status: o.status, channelName: o.channelName ?? null, createdAt: o.createdAt, origin: o.origin ?? null, rows: merge(jr, fr, journal.map((e: any) => e.type)) });
     }
-    // Newest first: objectives by start, rows within one in reverse of their recorded order.
-    return all.sort((a: any, b: any) => b.oat - a.oat || b.order - a.order);
+    return out.sort((a, b) => b.createdAt - a.createdAt);
   }, [board.data, facts]);
-  return { rows, loading: !board.data, error: board.error };
+  // The flat view (inside a request card): newest first, rows within one objective in reverse of their recorded order.
+  const rows = useMemo(() => groups.flatMap((g) => [...g.rows].reverse()), [groups]);
+  return { rows, groups, loading: !board.data, error: board.error };
 }
 
-function BoardList({ rows, compact }: { rows: Row[]; compact?: boolean }) {
+type BoardGroup = { id: string; text: string; status: string; channelName: string | null; createdAt: number; origin: { application?: string; meetingCode?: string; meetingTitle?: string; actionId?: string } | null; rows: Row[] };
+
+const GROUP_STATUS: Record<string, { label: string; tone: string }> = {
+  requested: { label: "Waiting for go-ahead", tone: "" },
+  running: { label: "Running", tone: "running" },
+  accomplished: { label: "Accomplished", tone: "ok" },
+  incomplete: { label: "Not accomplished", tone: "bad" },
+  failed: { label: "Failed", tone: "bad" },
+  stopped: { label: "Stopped", tone: "bad" },
+  abandoned: { label: "Abandoned", tone: "bad" },
+};
+
+/** One request to EVE on the Board: what was asked, where it came from, and every step it took, in order. */
+function BoardGroupView({ g, rows, open }: { g: BoardGroup; rows: Row[]; open: boolean }) {
+  const st = GROUP_STATUS[g.status] ?? { label: g.status, tone: "" };
+  const lanes = LANES.filter((l) => g.rows.some((r) => r.hops.some((h) => h.lane === l)));
   return (
-    <ol className={`ef-board ${compact ? "compact" : ""}`}>
+    <details className="ef-group" open={open}>
+      <summary className="ef-group-head">
+        <span className={`ef-group-status ${st.tone}`}>{st.label}</span>
+        <span className="ef-group-text">{short(g.text, 140)}</span>
+        <span className="ef-group-meta muted small">
+          {g.channelName ? `#${g.channelName} · ` : ""}
+          {g.origin?.application === "meetings" ? `From Meetings · “${g.origin.meetingTitle ?? "a meeting"}” (${g.origin.meetingCode}) · ` : ""}
+          {new Date(g.createdAt).toLocaleString()} · {g.rows.length} step{g.rows.length === 1 ? "" : "s"}
+          {lanes.length ? ` · ${lanes.join(" → ")}` : ""}
+        </span>
+      </summary>
+      {rows.length ? <BoardList rows={rows} grouped /> : <p className="muted small ef-group-empty">No steps of this request passed through that part.</p>}
+    </details>
+  );
+}
+
+function BoardList({ rows, compact, grouped }: { rows: Row[]; compact?: boolean; grouped?: boolean }) {
+  return (
+    <ol className={`ef-board ${compact ? "compact" : ""} ${grouped ? "grouped" : ""}`}>
       {rows.map((r) => (
         <li key={r.key} className="ef-board-row">
           <time className="ef-time" title={r.approx ? "Placed by EVE's recorded order (no clock of its own)" : "FeltDB commit time"}>{r.at ? `${r.approx ? "≈ " : ""}${new Date(r.at).toLocaleTimeString()}` : ""}</time>
@@ -407,7 +444,7 @@ function BoardList({ rows, compact }: { rows: Row[]; compact?: boolean }) {
             </div>
             {r.code ? <pre className="ef-code">{r.code}</pre> : null}
             {r.detail ? <div className="ef-row-detail">{r.detail}</div> : null}
-            {compact ? null : <div className="ef-row-objective">{r.objective}</div>}
+            {compact || grouped ? null : <div className="ef-row-objective">{r.objective}</div>}
           </div>
         </li>
       ))}
@@ -425,7 +462,7 @@ function ObjectiveBoard({ id }: { id: string }) {
 
 /** The workspace's Board: every request to EVE the caller can see, across rooms. */
 export function BoardScreen(props: { onBack: () => void }) {
-  const { rows, loading, error } = useBoardRows();
+  const { rows, groups, loading, error } = useBoardRows();
   const [lane, setLane] = useState<Lane | "All">("All");
 
   const counts = useMemo(() => {
@@ -433,7 +470,9 @@ export function BoardScreen(props: { onBack: () => void }) {
     for (const l of LANES) c[l] = rows.filter((r) => r.hops.some((h) => h.lane === l)).length;
     return c;
   }, [rows]);
-  const shown = lane === "All" ? rows : rows.filter((r) => r.hops.some((h) => h.lane === lane));
+  const pick = (rs: Row[]) => (lane === "All" ? rs : rs.filter((r) => r.hops.some((h) => h.lane === lane)));
+  // The newest request and any still running start open; the rest are one click away.
+  const shownGroups = groups.filter((g) => lane === "All" || pick(g.rows).length);
 
   return (
     <div className="settings-view foundry">
@@ -442,7 +481,7 @@ export function BoardScreen(props: { onBack: () => void }) {
         <h1>▦ Board</h1>
       </header>
       <div className="foundry-body">
-        <p className="muted ef-board-lead">Every recorded step of every objective, newest first, with each part of the system it passed through. EVE proposes; FeltKit and AppPort decide; the fleet's report from the machine is the only evidence of an effect. Times are FeltDB commit times; EVE's model steps and reads carry no clock of their own and are placed in the order EVE recorded them (≈).</p>
+        <p className="muted ef-board-lead">Every request to EVE, newest first, and inside each one every recorded step in order, with each part of the system it passed through. EVE proposes; FeltKit and AppPort decide; the fleet's report from the machine is the only evidence of an effect. Times are FeltDB commit times; EVE's model steps and reads carry no clock of their own and are placed in the order EVE recorded them (≈).</p>
         <div className="ef-filters" role="toolbar" aria-label="Filter by part">
           {(["All", ...LANES] as const).map((l) => (
             <button key={l} className={`ef-filter ${lane === l ? "on" : ""}`} onClick={() => setLane(l)} aria-pressed={lane === l}>
@@ -451,8 +490,10 @@ export function BoardScreen(props: { onBack: () => void }) {
           ))}
         </div>
         {error ? <p className="error-text">{error.message}</p> : null}
-        {loading ? <p className="muted">Loading…</p> : !rows.length ? <p className="muted">Nothing recorded yet. Ask <span className="mention">@eve</span> in any room.</p> : (
-          <BoardList rows={shown} />
+        {loading ? <p className="muted">Loading…</p> : !groups.length ? <p className="muted">Nothing recorded yet. Ask <span className="mention">@eve</span> in any room.</p> : (
+          <div className="ef-groups">
+            {shownGroups.map((g, i) => <BoardGroupView key={g.id} g={g} rows={pick(g.rows)} open={i === 0 || g.status === "running"} />)}
+          </div>
         )}
       </div>
     </div>

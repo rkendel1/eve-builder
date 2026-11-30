@@ -162,6 +162,8 @@ export const board = app.query({
       sessionId: o.sessionId ?? null,
       createdAt: o.createdAt,
       channelName: o.channelId ? names.get(o.channelId) ?? null : null,
+      // Where the request came from (a meeting in Meetings, …), so the Board can say so per group.
+      origin: o.origin ?? null,
       journal: await journal.history(ctx, "objective", o.id, { limit: 400 }),
     })));
   },
