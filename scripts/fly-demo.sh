@@ -2,7 +2,8 @@
 # Deploy the public demo (Multiplayer + the organization's EVE) to Fly as https://eve-builder.fly.dev.
 # Needs FLY_API_TOKEN (or FLY_TOKEN). Model keys come from the environment and are staged as Fly secrets through
 # stdin (never argv, never printed): ANTHROPIC_API_KEY (or BENCH_API_KEY) for EVE, AI_GATEWAY_API_KEY for FX.
-# Optional: VERCEL_TOKEN, DEPLOY_FELTDB (KEY=value line), MEETINGS_EVE_KEY (EVE's agent key in Meetings).
+# Optional: VERCEL_TOKEN, FELTDB_ACCOUNT (FELTDB_MANAGED_EMAIL=… FELTDB_MANAGED_PASSWORD=…: a Managed FeltDB application per
+# deployment), DEPLOY_FELTDB (one application's KEY=value line), MEETINGS_EVE_KEY (EVE's agent key in Meetings).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export FLY_API_TOKEN="${FLY_API_TOKEN:-${FLY_TOKEN:-}}"
@@ -28,6 +29,7 @@ PASS="${DEMO_ADMIN_PASSPHRASE:-$(head -c 18 /dev/urandom | base64 | tr -d '/+=')
   echo "DEMO_ADMIN_PASSPHRASE=$PASS"
   [ -n "${VERCEL_TOKEN:-}" ] && echo "FELTKIT_CREDENTIAL_VERCEL=$VERCEL_TOKEN"
   [ -n "${DEPLOY_FELTDB:-}" ] && echo "FELTKIT_CREDENTIAL_DEPLOY_FELTDB=$DEPLOY_FELTDB"
+  [ -n "${FELTDB_ACCOUNT:-}" ] && echo "FELTKIT_CREDENTIAL_FELTDB_ACCOUNT=$FELTDB_ACCOUNT"
   [ -n "${MEETINGS_EVE_KEY:-}" ] && echo "FELTKIT_CREDENTIAL_MEETINGS=$MEETINGS_EVE_KEY"
   true
 } | fly secrets import --stage --app "$APP" >/dev/null
