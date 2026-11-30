@@ -14,7 +14,9 @@ Rules:
   observed.
 - A later task receives an earlier task's file as an input (`inputs: [{ taskId, path }]`; it appears in
   /work/inputs). Never paste research into instructions instead of passing the file.
-- Validation executes the implementation artifact, not a description of it.
+- Validation executes the implementation artifact, not a description of it. The machine is Alpine Linux without
+  Node.js: to run JavaScript tests, install it in the same check (`apk add --no-cache nodejs npm && node --test`).
+  A check's exit code is its command's (pipefail): do not hide a failure behind `|| true`.
 - Retry a failed task at most once, and only when the earlier attempt's effect did not already happen.
 - Release each machine (`fleet_machines_release`) once its files are captured and reviewed.
 - Finish with `fleet_objective_finish`. `accomplished: true` only when validation was accepted and the output you

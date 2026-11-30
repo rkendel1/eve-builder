@@ -37,6 +37,7 @@ Do not use the public network unless the assignment explicitly says to fetch a U
 Building a FeltKit application? Read /opt/reference/feltkit/README.md, SKILL.md and the working example in
 /opt/reference/feltkit/example first, and follow that API exactly: FeltKit cannot run here, and the host's FeltKit
 build refuses an application that does not build.
+The machine is Alpine Linux without Node.js; write tests that run with `node --test` (EVE installs Node to run them).
 Keep shell commands short. Prefer writing the file directly.`;
 
 function fxSettings(model: string) {
@@ -238,7 +239,8 @@ export default defineComponent(async (ctx: ComponentContext) => {
     const started = Date.now();
     const before = new Map(capture(m.workDir).map((f) => [f.path, f.sha256]));
     try {
-      const r = await (m.vm as any).exec("sh", ["-c", input.command], { user: "root", cwd: "/work", env: { PATH: GUEST_PATH }, signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
+      // pipefail: a check's exit code is its command's, never hidden by a pipe (`node --test | tail` must fail when node does).
+      const r = await (m.vm as any).exec("sh", ["-c", `set -o pipefail 2>/dev/null; ${input.command}`], { user: "root", cwd: "/work", env: { PATH: GUEST_PATH }, signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
       const changed = capture(m.workDir).filter((f) => before.get(f.path) !== f.sha256);
       return { exitCode: r.exitCode ?? null, stdout: String(r.stdout ?? "").slice(0, 8000), stderr: String(r.stderr ?? "").slice(0, 4000), durationMs: Date.now() - started, files: changed };
     } catch (e) {

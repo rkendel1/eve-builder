@@ -239,7 +239,10 @@ export default defineComponent(async (ctx: ComponentContext) => {
       // 3. Deploy with FeltKit's platform command. Vercel needs the project link `vercel link` would write.
       if (platform === "vercel") {
         mkdirSync(join(artifact, ".vercel"), { recursive: true });
-        writeFileSync(join(artifact, ".vercel", "project.json"), JSON.stringify({ orgId: m.target.orgId, projectId: m.target.projectId }));
+        // What `vercel link` records, settings included: a project that has never been deployed needs them on its first
+        // deployment (Vercel: "projectSettings is required for new projects"). FeltKit's artifact brings its own
+        // container build (Dockerfile.vercel), so no framework, build or install command.
+        writeFileSync(join(artifact, ".vercel", "project.json"), JSON.stringify({ orgId: m.target.orgId, projectId: m.target.projectId, settings: { createdAt: Date.now(), framework: null, devCommand: null, installCommand: null, buildCommand: null, outputDirectory: null, rootDirectory: null, directoryListing: false } }));
       }
       const args = [platform, "deploy", "--dir", artifact, "--no-sign-in"];
       if (platform === "vercel") args.push("--environment", m.environment);
