@@ -1,0 +1,67 @@
+{
+  "name": "multiplayer",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Multiplayer: an open-source, real-time workspace for people and AI agents, built on FeltKit, with EVE directing workers in unkernel machines.",
+  "license": "MIT",
+  "author": "Boundry (https://boundry.company)",
+  "homepage": "https://getfeltkit.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rkendel1/multiplayer.git"
+  },
+  "bugs": {
+    "url": "https://github.com/rkendel1/multiplayer/issues"
+  },
+  "keywords": [
+    "feltkit",
+    "starter",
+    "chat",
+    "realtime",
+    "multiplayer",
+    "agents",
+    "workspace"
+  ],
+  "type": "module",
+  "scripts": {
+    "dev": "feltkit dev",
+    "build": "feltkit build",
+    "start": "feltkit start",
+    "start:demo": "node scripts/demo-server.mjs",
+    "deploy:demo": "feltkit deploy --target fly && node scripts/demo-artifact.mjs",
+    "test": "feltkit test",
+    "inspect": "feltkit inspect",
+    "deploy": "feltkit deploy",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "node e2e/multiplayer.e2e.cjs",
+    "foundry:run": "node scripts/foundry-run.mjs"
+  },
+  "dependencies": {
+    "@authboundry/local": "0.1.1",
+    "@feltdb/feltkit": "0.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@feltdb/core": ">=0.25.0 <0.26.0",
+    "@appport/eve-world-feltdb": "0.1.1",
+    "eve": "npm:@appport/eve@1.1.2",
+    "@ai-sdk/openai-compatible": "3.0.97",
+    "unkernel": "0.3.0-261130-3ef745b"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "tsx": "^4.20.6",
+    "typescript": "7.0.2",
+    "vite": "8.3.8"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "overrides": {
+    "eve": {
+      "vite": "$vite"
+    }
+  }
+}
