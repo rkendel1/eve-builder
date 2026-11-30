@@ -37,7 +37,7 @@ Do not use the public network unless the assignment explicitly says to fetch a U
 Building a FeltKit application? Read /opt/reference/feltkit/README.md, SKILL.md and the working example in
 /opt/reference/feltkit/example first, and follow that API exactly: FeltKit cannot run here, and the host's FeltKit
 build refuses an application that does not build.
-The machine is Alpine Linux without Node.js; write tests that run with `node --test` (EVE installs Node to run them).
+The machine is Alpine Linux without Node.js; write tests that run with "node --test" (EVE installs Node to run them).
 Keep shell commands short. Prefer writing the file directly.`;
 
 function fxSettings(model: string) {
