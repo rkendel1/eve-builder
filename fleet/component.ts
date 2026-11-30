@@ -15,8 +15,8 @@
  */
 import { defineComponent, type ComponentContext, type ComponentWorkItem } from "@feltdb/feltkit/server";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 
 type Vm = Awaited<ReturnType<typeof import("unkernel/node").createKernel>>;
 type Machine = { id: string; vm: Vm; workDir: string; queue: Promise<unknown>; upstream: string | null };
@@ -34,6 +34,9 @@ The workspace is /work. Do the assignment and stop.
 Write required files under /work. /work/inputs holds read-only context from earlier tasks.
 Do not read environment variables, /work/fxhome, or secrets.
 Do not use the public network unless the assignment explicitly says to fetch a URL with curl.
+Building a FeltKit application? Read /opt/reference/feltkit/README.md, SKILL.md and the working example in
+/opt/reference/feltkit/example first, and follow that API exactly: FeltKit cannot run here, and the host's FeltKit
+build refuses an application that does not build.
 Keep shell commands short. Prefer writing the file directly.`;
 
 function fxSettings(model: string) {
@@ -101,7 +104,46 @@ export default defineComponent(async (ctx: ComponentContext) => {
     }
     const key = await ctx.credential("xai").catch(() => null);
     if (key) return { apiKey: key, model: process.env.FX_MODEL || "grok-4.5", upstream: "https://api.x.ai", source: "credential xai" };
+    // Vercel AI Gateway: its OpenAI-compatible endpoint serves every vendor's models (FX_MODEL, e.g. anthropic/claude-sonnet-5.5).
+    const gateway = await ctx.credential("ai-gateway").catch(() => null);
+    if (gateway) return { apiKey: gateway, model: process.env.FX_MODEL || "anthropic/claude-sonnet-5.5", upstream: "https://ai-gateway.vercel.sh", source: "AI Gateway" };
     return null;
+  }
+
+  /**
+   * A host that reaches the internet only through an egress proxy on its loopback (HTTPS_PROXY=http://127.0.0.1:…,
+   * with its own CA): the guest's model proxy goes through it too. The guest reaches the host's 127.0.0.1 at 10.0.2.2
+   * (unkernel's hostLoopback); the CA bundle is mounted read-only. Only the sanitizer, which calls the model provider,
+   * gets these settings; nothing else in the guest does.
+   */
+  const egress = (() => {
+    const proxy = process.env.HTTPS_PROXY ?? process.env.https_proxy ?? "";
+    const ca = process.env.SSL_CERT_FILE ?? process.env.NODE_EXTRA_CA_CERTS ?? "";
+    const guestProxy = proxy.replace(/^(https?:\/\/(?:[^@/]*@)?)(127\.0\.0\.1|localhost)(?=[:/]|$)/, "$110.0.2.2");
+    // A copy of the CA bundle alone, in its own directory: nothing else of the host's is mounted.
+    let caDir: string | null = null;
+    if (ca && existsSync(ca)) {
+      caDir = join(root, ".hostca");
+      mkdirSync(caDir, { recursive: true });
+      writeFileSync(join(caDir, "ca.crt"), readFileSync(ca));
+    }
+    const env = [guestProxy ? `HTTPS_PROXY=${guestProxy} ` : "", caDir ? "SSL_CERT_FILE=/opt/hostca/ca.crt " : ""].join("");
+    return { env, caDir };
+  })();
+
+  /**
+   * Platform reference for workers, at /opt/reference: the installed FeltKit's own skills for coding agents (so they
+   * match the FeltKit that builds the result) and a minimal FeltKit application that builds (fleet/reference/).
+   */
+  const reference = join(root, ".reference");
+  {
+    const out = join(reference, "feltkit");
+    mkdirSync(join(out, "example"), { recursive: true });
+    cpSync(join(process.cwd(), "fleet", "reference", "feltkit"), out, { recursive: true });
+    const skills = join(process.cwd(), "node_modules", "@feltdb", "feltkit", "skills");
+    for (const [from, to] of [["feltkit-build", "SKILL.md"], ["feltkit-data", "DATA.md"]]) {
+      if (existsSync(join(skills, from, "SKILL.md"))) cpSync(join(skills, from, "SKILL.md"), join(out, to));
+    }
   }
 
   async function boot(machineId: string, memoryMiB: number) {
@@ -117,14 +159,14 @@ export default defineComponent(async (ctx: ComponentContext) => {
       memoryMiB,
       worker: true,
       net: { kind: "net", backend: { kind: "direct" }, hostLoopback: true },
-      mounts: { "/opt/fx": nodeFs(guestBin), "/work": nodeFs(workDir) },
+      mounts: { "/opt/fx": nodeFs(guestBin), "/work": nodeFs(workDir), "/opt/reference": nodeFs(reference), ...(egress.caDir ? { "/opt/hostca": nodeFs(egress.caDir) } : {}) },
     } as any);
     const machine: Machine = { id: machineId, vm, workDir, queue: Promise.resolve(), upstream: null };
     machines.set(machineId, machine);
     const bootMs = Date.now() - t0;
     if (fx) {
       // FX's stream parser rejects one SSE event some providers send; the sanitizer (fleet/sse-sanitizer) drops it.
-      const san = await vm.spawn("sh", ["-c", `/opt/fx/sse-sanitizer --listen 127.0.0.1:${SANITIZER_PORT} --upstream ${fx.upstream} > /work/sanitizer.log 2>&1`], { pty: false, user: "root" } as any);
+      const san = await vm.spawn("sh", ["-c", `${egress.env}/opt/fx/sse-sanitizer --listen 127.0.0.1:${SANITIZER_PORT} --upstream ${fx.upstream} > /work/sanitizer.log 2>&1`], { pty: false, user: "root" } as any);
       (san as any).stdout?.pipeTo(new WritableStream()).catch(() => {});
       (san as any).stderr?.pipeTo(new WritableStream()).catch(() => {});
       const log = join(workDir, "sanitizer.log");

@@ -22,7 +22,7 @@
 import { defineComponent, type ComponentContext, type ComponentWorkItem } from "@feltdb/feltkit/server";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 
 type Material = {
@@ -188,9 +188,14 @@ export default defineComponent(async (ctx: ComponentContext) => {
       if (m.target.appboundryHost) platformEnv.APPBOUNDRY_HOST = m.target.appboundryHost;
     }
     let fromFile: string | null = null;
-    if (MANAGED_DATA.has(platform) && platform !== "hosted") {
+    // The deployed app's FeltDB. FeltKit refuses to start an app whose contract differs from its FeltDB application's,
+    // so every app EVE or a person deploys gets its own Managed FeltDB application, created from that artifact's
+    // contract with the operator's feltdb.com account (credential feltdb-account). Without one, the fixed settings in
+    // deploy-feltdb are used (they fit only an app with that exact contract).
+    const account = MANAGED_DATA.has(platform) && platform !== "hosted" ? await ctx.credential("feltdb-account").catch(() => null) : null;
+    if (MANAGED_DATA.has(platform) && platform !== "hosted" && !account) {
       const values = await ctx.credential("deploy-feltdb");
-      if (!values) return fail("CONFIGURATION", "No deploy-feltdb credential: the deployed app's FeltDB settings (FELTDB_URL, FELTDB_APPLICATION_ID, FELTDB_TOKEN as .env lines; `npx feltdb init-managed` writes them). Set it with `npx feltkit credential set deploy-feltdb`.");
+      if (!values) return fail("CONFIGURATION", "No FeltDB for the deployed app: set feltdb-account (a feltdb.com account, FELTDB_MANAGED_EMAIL=… FELTDB_MANAGED_PASSWORD=…; each deployment gets its own Managed FeltDB application) or deploy-feltdb (one application's FELTDB_URL, FELTDB_APPLICATION_ID, FELTDB_TOKEN).");
       // .env lines, or the same KEY=value pairs on one line (Studio's key field is one line), separated by spaces or ";".
       const pairs = values.split(/[\n;]+|\s+(?=[A-Z][A-Z0-9_]*=)/).map((l) => l.trim()).filter((l) => /^[A-Z][A-Z0-9_]*=/.test(l));
       if (!pairs.length) return fail("CONFIGURATION", "The deploy-feltdb credential holds no KEY=value settings (FELTDB_URL=… FELTDB_APPLICATION_ID=… FELTDB_TOKEN=…).");
@@ -214,9 +219,22 @@ export default defineComponent(async (ctx: ComponentContext) => {
 
       const built = await feltkit(["deploy", "--target", platform, "--yes", "--out", artifact], {}, STEP_TIMEOUT.build);
       log += `$ feltkit deploy --target ${platform}\n${built.output.slice(-4000)}\n`;
-      if (built.code !== 0) return fail("FAILED_PRECONDITION", `FeltKit did not build and verify the artifact:\n${failureOf(built.output, "BUILD_FAILED").message}`);
+      if (built.code !== 0) {
+        // FeltKit's own words, from its first error on: what to fix (the worker and EVE read this).
+        const clean = built.output.replace(/\x1b\[[0-9;]*m/g, "");
+        const at = clean.search(/✗|Error:|error:/);
+        return fail("FAILED_PRECONDITION", `FeltKit did not build and verify the artifact:\n${(at >= 0 ? clean.slice(at) : clean).trim().split("\n").slice(0, 25).join("\n").slice(0, 1800)}`);
+      }
       if (!(await progress("validating", `feltkit deploy --target ${platform}: built and boot-verified (@feltdb/feltkit ${pkg.version})`, pkg.version))) return;
       if (!REMOTE_DEPLOY.has(platform)) return settle("built");
+
+      if (account) {
+        const made = await provisionFeltdb(account, artifact, join(dir, "feltdb"), id, env, secrets);
+        log += made.log;
+        if (!made.ok) return fail("UNAVAILABLE", `Managed FeltDB for this deployment could not be set up:\n${made.error}`);
+        fromFile = made.envFile;
+        if (!(await progress("validating", `feltdb init-managed + publish: Managed FeltDB application ${made.applicationId} from this artifact's contract`))) return;
+      }
 
       // 3. Deploy with FeltKit's platform command. Vercel needs the project link `vercel link` would write.
       if (platform === "vercel") {
@@ -240,6 +258,7 @@ export default defineComponent(async (ctx: ComponentContext) => {
       return settle("ready", { url, ...found });
     } finally {
       if (fromFile) rmSync(fromFile, { force: true });
+      rmSync(join(dir, "feltdb"), { recursive: true, force: true });
     }
   }
 
@@ -302,13 +321,13 @@ export default defineComponent(async (ctx: ComponentContext) => {
   })();
 
   async function health() {
-    const have = Object.fromEntries(await Promise.all(["vercel", "cloudflare", "fly", "appboundry", "deploy-feltdb"].map(async (id) => [id, Boolean(await ctx.credential(id).catch(() => null))])));
+    const have = Object.fromEntries(await Promise.all(["vercel", "cloudflare", "fly", "appboundry", "deploy-feltdb", "feltdb-account"].map(async (id) => [id, Boolean(await ctx.credential(id).catch(() => null))])));
     return {
       state: "ready" as const,
       detail: `${inflight.size} deployment(s) running`,
       checks: {
         vercel: have.vercel ? { state: "ready" as const, detail: "token set (preferred target)" } : { state: "unconfigured" as const, detail: "No vercel credential: `npx feltkit credential set vercel`" },
-        feltdb: have["deploy-feltdb"] ? { state: "ready" as const } : { state: "unconfigured" as const, detail: "No deploy-feltdb credential: Vercel and Cloudflare deployments need the deployed app's FeltDB settings" },
+        feltdb: have["feltdb-account"] ? { state: "ready" as const, detail: "a Managed FeltDB application per deployment (feltdb-account)" } : have["deploy-feltdb"] ? { state: "ready" as const } : { state: "unconfigured" as const, detail: "No deploy-feltdb credential: Vercel and Cloudflare deployments need the deployed app's FeltDB settings" },
         other: { state: "ready" as const, detail: ["cloudflare", "fly", "appboundry"].map((p) => `${p}: ${have[p] ? "set" : "not set"}`).join(", ") + (lastError ? `; last error: ${lastError}` : "") },
       },
     };
@@ -327,3 +346,42 @@ export default defineComponent(async (ctx: ComponentContext) => {
     },
   };
 });
+
+
+/**
+ * A Managed FeltDB application for one deployment, from the artifact's own contract: `feltdb init-managed` (signs in
+ * with the operator's account, creates the application and a minimal runtime key), then `feltdb publish --contract`
+ * (the first revision of a new, empty application, promoted). Returns a private .env file with the runtime settings
+ * only (never the account or the control key), for `feltkit <platform> deploy --from`.
+ */
+async function provisionFeltdb(account: string, artifact: string, work: string, deploymentId: string, env: Record<string, string>, secrets: string[]) {
+  const pairs = Object.fromEntries(account.split(/[\n;]+|\s+(?=[A-Z][A-Z0-9_]*=)/).map((l) => l.trim()).filter((l) => /^[A-Z][A-Z0-9_]*=/.test(l)).map((l) => [l.split("=")[0], l.split("=").slice(1).join("=").trim()]));
+  const email = pairs.FELTDB_MANAGED_EMAIL, password = pairs.FELTDB_MANAGED_PASSWORD;
+  if (!email || !password) return { ok: false as const, error: "The feltdb-account credential needs FELTDB_MANAGED_EMAIL=… FELTDB_MANAGED_PASSWORD=….", log: "" };
+  // The account e-mail is not a secret, but it is the operator's, and deployment logs are shown to the room.
+  secrets.push(password, email);
+  const contract = join(artifact, "feltdb.contract.json");
+  if (!existsSync(contract)) return { ok: false as const, error: "The artifact has no feltdb.contract.json.", log: "" };
+  rmSync(work, { recursive: true, force: true });
+  mkdirSync(work, { recursive: true });
+  cpSync(contract, join(work, "feltdb.contract.json"));
+  const core = join(process.cwd(), "node_modules", "@feltdb", "core");
+  const corePkg = JSON.parse(readFileSync(join(core, "package.json"), "utf8"));
+  const cli = join(core, typeof corePkg.bin === "string" ? corePkg.bin : corePkg.bin.feltdb);
+  const name = `mp-${deploymentId.slice(-10)}`.toLowerCase();
+  let log = "";
+  const init = await run(process.execPath, [cli, "init-managed", "--contract", "feltdb.contract.json", "--runtime-scopes", "minimal", "--name", name, "--yes"], work, { ...env, FELTDB_MANAGED_EMAIL: email, FELTDB_MANAGED_PASSWORD: password, FELTDB_MANAGED_MODE: "signin" }, STEP_TIMEOUT.install);
+  log += `$ feltdb init-managed --contract feltdb.contract.json --runtime-scopes minimal --name ${name}\n${scrub(init.output, secrets).slice(-1500)}\n`;
+  const envLocal = join(work, ".env.local");
+  if (!existsSync(envLocal)) return { ok: false as const, error: scrub(init.output, secrets).slice(-1200), log };
+  const settings = Object.fromEntries(readFileSync(envLocal, "utf8").split("\n").filter((l) => /^[A-Z][A-Z0-9_]*=/.test(l)).map((l) => [l.split("=")[0], l.split("=").slice(1).join("=")]));
+  for (const [k, v] of Object.entries(settings)) if (/TOKEN|KEY/.test(k) && v) secrets.push(v);
+  // A new application's first revision: published from the contract and promoted (its authorization boundary is new).
+  const publish = await run(process.execPath, [cli, "publish", "--contract", "feltdb.contract.json", "--approve-destructive-changes", "--yes"], work, { ...env, ...settings }, STEP_TIMEOUT.install);
+  log += `$ feltdb publish --contract feltdb.contract.json --approve-destructive-changes --yes\n${scrub(publish.output, secrets).slice(-1500)}\n`;
+  if (publish.code !== 0) return { ok: false as const, error: scrub(publish.output, secrets).slice(-1200), log };
+  const runtime = ["FELTDB_MODE", "FELTDB_URL", "FELTDB_APPLICATION_ID", "FELTDB_NAMESPACE", "FELTDB_ENVIRONMENT", "FELTDB_TOKEN"].filter((k) => settings[k]).map((k) => `${k}=${settings[k]}`);
+  const envFile = join(work, "feltdb.env");
+  writeFileSync(envFile, `${runtime.join("\n")}\n`, { mode: 0o600 });
+  return { ok: true as const, envFile, applicationId: settings.FELTDB_APPLICATION_ID ?? name, log };
+}

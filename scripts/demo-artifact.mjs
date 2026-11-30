@@ -58,8 +58,9 @@ for (const file of files) {
 // OpenSSL 3; node:22-slim (Debian 12: glibc 2.36, no libssl3) cannot load it. Debian 13's slim image has both.
 const lock = existsSync(join(dir, "package-lock.json")) ? readFileSync(join(dir, "package-lock.json"), "utf8") : "";
 if (lock.includes('"node_modules/@authboundry/core"')) {
-  if (!/^FROM node:22-slim$/m.test(docker)) fail("The app runs a local AuthBoundry, but the Dockerfile is not FROM node:22-slim; check its base has glibc >= 2.39 and libssl3.");
-  docker = docker.replace(/^FROM node:22-slim$/m, "# Demo: the local AuthBoundry binary needs glibc >= 2.39 and OpenSSL 3 (Debian 13).\nFROM node:22-trixie-slim");
+  const base = /^FROM node:(\d+)-slim$/m.exec(docker);
+  if (!base) fail("The app runs a local AuthBoundry, but the Dockerfile is not FROM node:<major>-slim; check its base has glibc >= 2.39 and libssl3.");
+  docker = docker.replace(base[0], `# Demo: the local AuthBoundry binary needs glibc >= 2.39 and OpenSSL 3 (Debian 13).\nFROM node:${base[1]}-trixie-slim`);
 }
 
 docker = docker
@@ -91,7 +92,14 @@ if (existsSync(flyToml)) {
   if (!current) fail(`${flyToml} names no app.`);
   flyApp = process.env.DEMO_FLY_APP || pkg.feltkitDemo?.flyApp || `${current}-demo`;
   if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(flyApp)) fail(`"${flyApp}" is not a Fly app name (lowercase letters, digits, dashes).`);
-  writeFileSync(flyToml, toml.replace(/^app\s*=\s*"[^"]+"/m, `app = "${flyApp}"`));
+  let next = toml.replace(/^app\s*=\s*"[^"]+"/m, `app = "${flyApp}"`);
+  // The machine size the demo needs (package.json feltkitDemo.vm: { size, memory }), e.g. for in-process VMs.
+  const vm = pkg.feltkitDemo?.vm;
+  if (vm?.size) next = next.replace(/^(\s*)size\s*=\s*"[^"]+"/m, `$1size = "${vm.size}"`);
+  if (vm?.memory) next = next.replace(/^(\s*)memory\s*=\s*"[^"]+"/m, `$1memory = "${vm.memory}"`);
+  // The volume keeps the demo's name (a production app's volume is never shared).
+  next = next.replace(/^(\s*)source\s*=\s*"[^"]+"/m, `$1source = "${flyApp.replace(/-/g, "_")}_data"`);
+  writeFileSync(flyToml, next);
 }
 
 const deployMd = join(dir, "DEPLOY.md");

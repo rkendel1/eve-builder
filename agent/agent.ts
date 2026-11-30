@@ -1,3 +1,4 @@
+import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { defineAgent } from "eve";
 import { defineDynamic } from "eve/models";
@@ -13,12 +14,18 @@ import { deterministicModel } from "./lib/deterministic";
  * The model, in order:
  *   EVE_MODEL=deterministic   a scripted controller (agent/lib/deterministic.ts): the same tools, machines,
  *                             authorization and evidence, with its choices fixed. The default with no key.
+ *   ANTHROPIC_API_KEY         Anthropic directly (EVE_MODEL, default claude-sonnet-5-5)
  *   XAI_API_KEY               xAI directly (EVE_MODEL, default grok-4.5)
  *   AI_GATEWAY_API_KEY        Vercel AI Gateway (EVE_MODEL, default xai/grok-4.5)
  */
 function model() {
   const id = process.env.EVE_MODEL?.trim();
   if (id === "deterministic") return { model: deterministicModel, modelContextWindowTokens: 1_000_000 };
+  if (process.env.ANTHROPIC_API_KEY) {
+    // The API's own address: this host's ANTHROPIC_BASE_URL may belong to something else.
+    const anthropic = createAnthropic({ apiKey: process.env.ANTHROPIC_API_KEY, baseURL: process.env.EVE_ANTHROPIC_BASE_URL || "https://api.anthropic.com/v1" });
+    return { model: anthropic(id || "claude-sonnet-5-5"), modelContextWindowTokens: 200_000 };
+  }
   if (process.env.XAI_API_KEY) {
     const xai = createOpenAICompatible({ name: "xai", baseURL: process.env.EVE_BASE_URL || "https://api.x.ai/v1", apiKey: process.env.XAI_API_KEY });
     return { model: xai.chatModel(id || "grok-4.5"), modelContextWindowTokens: 128_000 };

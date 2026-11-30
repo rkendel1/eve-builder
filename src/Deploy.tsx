@@ -204,7 +204,7 @@ export function DeploymentsScreen({ onBack, toasts }: { onBack: () => void; toas
 const KEYS: Array<{ id: string; what: string; check: (h: { deployer: any; fleet: any }) => boolean | null }> = [
   { id: "vercel", what: "Vercel token (vercel.com → Account Settings → Tokens). The preferred deploy target.", check: (h) => h.deployer ? h.deployer.checks?.vercel?.state === "ready" : null },
   { id: "deploy-feltdb", what: "The deployed app's FeltDB settings: its URL, application id and token, as the KEY=value lines `npx feltdb init-managed` writes, on one line. Vercel and Cloudflare need them.", check: (h) => h.deployer ? h.deployer.checks?.feltdb?.state === "ready" : null },
-  { id: "xai", what: "FX's model key (xAI), for workers that reason instead of running scripts. Or choose an OpenAI-compatible model in Studio → Models.", check: (h) => h.fleet ? h.fleet.checks?.fx?.state === "ready" : null },
+  { id: "ai-gateway", what: "FX's model key: the Vercel AI Gateway (or credential-ref:xai for xAI, or an OpenAI-compatible model in Studio → Models), for workers that reason instead of running scripts.", check: (h) => h.fleet ? h.fleet.checks?.fx?.state === "ready" : null },
   { id: "cloudflare", what: "Cloudflare API token, for Cloudflare targets.", check: (h) => h.deployer ? /cloudflare: set/.test(h.deployer.checks?.other?.detail ?? "") : null },
   { id: "fly", what: "Fly.io API token (fly tokens create deploy), for Fly targets.", check: (h) => h.deployer ? /fly: set/.test(h.deployer.checks?.other?.detail ?? "") : null },
   { id: "appboundry", what: "AppBoundry deploy token, for AppBoundry targets.", check: (h) => h.deployer ? /appboundry: set/.test(h.deployer.checks?.other?.detail ?? "") : null },
@@ -246,7 +246,7 @@ export function OperatorSetup({ toasts }: { toasts: Toasts }) {
   return (
     <section className="fk-section agent-box">
       <h3>Keys and models (operators)</h3>
-      <p className="muted small">The environment's keys live in FeltKit's credential custody, entered in Studio: <strong>Services → Credentials → New credential reference</strong>, then <strong>Set key</strong>. They are never shown again, never sent to EVE's machines, and never stored in this workspace. EVE's own model is set when the server starts (<code>XAI_API_KEY</code> or <code>AI_GATEWAY_API_KEY</code>; without one EVE runs its deterministic controller).</p>
+      <p className="muted small">The environment's keys live in FeltKit's credential custody, entered in Studio: <strong>Services → Credentials → New credential reference</strong>, then <strong>Set key</strong>. They are never shown again, never sent to EVE's machines, and never stored in this workspace. EVE's own model is set when the server starts (<code>ANTHROPIC_API_KEY</code>, <code>XAI_API_KEY</code> or <code>AI_GATEWAY_API_KEY</code>; without one EVE runs its deterministic controller).</p>
       <table className="ef-keys">
         <tbody>
           {KEYS.map((k) => {
@@ -255,7 +255,7 @@ export function OperatorSetup({ toasts }: { toasts: Toasts }) {
               <tr key={k.id}>
                 <td><code>credential-ref:{k.id}</code></td>
                 <td>{ok === null ? <span className="muted small">…</span> : ok ? <span className="ef-pill ok">Set</span> : <span className="ef-pill warn">Not set</span>}</td>
-                <td className="small muted">{k.what}</td>
+                <td className="small muted">{k.what}{k.id === "ai-gateway" && health.fleet?.checks?.fx?.detail ? <> Now: <strong>{health.fleet.checks.fx.detail}</strong>.</> : null}</td>
               </tr>
             );
           })}

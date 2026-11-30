@@ -168,8 +168,8 @@ authorization and deployments, for two objectives: the `add.sh` example and the 
 npm test
 ```
 
-54 tests against real FeltDB and real authorization; one policy-acceptance case fails exactly as it does without
-this work. More: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md) (Studio and the `feltkit` commands, configuration,
+56 tests against real FeltDB and real authorization; 55 pass. One policy-acceptance case fails exactly as it does without
+this work ([docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md)). More: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md) (Studio and the `feltkit` commands, configuration,
 PersonalOS, the public demo deployment).
 
 ## Demo: from a sentence to a verified, deployed preview

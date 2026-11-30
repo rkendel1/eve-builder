@@ -215,7 +215,7 @@ application agents, so `feltkit build --target appboundry` stops and says why.
 npm test
 ```
 
-There are 54 functional, security, agent, EVE and deploy tests, each against a fresh database (one policy-acceptance
+There are 56 functional, security, agent, EVE, deploy and Meetings-connector tests, each against a fresh database (one policy-acceptance
 case fails on this branch exactly as it does without it: a delegated `channels.manage` rule). They cover:
 - cross-workspace access;
 - private channels and DMs;
