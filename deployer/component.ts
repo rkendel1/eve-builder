@@ -297,7 +297,11 @@ export default defineComponent(async (ctx: ComponentContext) => {
       }
       if (item.kind === "deploy") {
         enter(String((item.input as any).deploymentId), item.tenantId);
-        try { await deploy(item, report); } finally { leave(String((item.input as any).deploymentId)); }
+        // The deployment's work directory (the materialized source, the built artifact and its node_modules: ~100 MB)
+        // is scratch: a deploy re-materializes it from FeltDB's verified files, and reconcile reads only the record.
+        // Removed once the deployment settles, on every path, so finished deployments never fill the state volume.
+        const id = String((item.input as any).deploymentId);
+        try { await deploy(item, report); } finally { leave(id); rmSync(join(root, id), { recursive: true, force: true }); }
       }
       else if (item.kind === "reconcile") await reconcile(item, report);
       await ctx.work.finish(item, { outcome: "done" });
