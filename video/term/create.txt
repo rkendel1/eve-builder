@@ -1,0 +1,7 @@
+✓ Created my-app in /tmp/claude-0/-home-user/cafa3b79-c825-54e4-bb56-dbc8298dd03c/scratchpad/my-app
+  cd my-app
+  npm install
+  npm run dev
+The dev server prints your app URL and a dashboard link. State lives in .feltkit/development/state.
+README.md covers running, testing, deploying, and every feltkit command.
+Using a coding agent? `npx feltkit skills install` (after npm install) adds the FeltKit skills for Claude Code; restart the Claude Code session afterwards to load them.

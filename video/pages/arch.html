@@ -1,0 +1,29 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
+.wrap { height: 100%; padding: 90px 140px; display: flex; flex-direction: column; gap: 40px; }
+h1 { font: 800 64px "Inter Display"; margin: 0; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; }
+.box { border: 2px solid #3a3550; border-radius: 26px; padding: 30px 36px; background: rgba(255,255,255,.03); }
+.box h3 { margin: 0 0 8px; font: 700 40px "Inter Display"; }
+.box p { margin: 0; font: 500 26px/1.45 "Inter"; color: var(--muted); }
+.app h3 { color: #c9bbff; } .meet h3 { color: #9fe8d0; }
+.eve { text-align: center; border-color: #8b6cff; background: rgba(139,108,255,.10); }
+.eve h3 { color: #fff; }
+.grant { font: 600 24px "JetBrains Mono"; color: #ffd59a; text-align: center; }
+.base { text-align: center; } .base h3 { font-size: 32px; color: #d8d2ff; }
+.arrows { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; }
+</style></head><body><div class="wrap">
+<h1 class="fade">Independent applications. One organizational agent.</h1>
+<div class="row">
+ <div class="box app fade" style="animation-delay:.4s"><h3>Multiplayer</h3><p>eve-builder.fly.dev · its own people, workspaces, rooms and data · where work is handed over and done</p></div>
+ <div class="box meet fade" style="animation-delay:.7s"><h3>Meetings</h3><p>meetings.fly.dev · its own people, meetings and records · decisions and action items</p></div>
+</div>
+<div class="arrows">
+ <div class="grant fade" style="animation-delay:1.2s">a person's hand-over → EVE under their grant</div>
+ <div class="grant fade" style="animation-delay:1.4s">host adds EVE → eve.meetings.* under the org's grant</div>
+</div>
+<div class="box eve fade" style="animation-delay:1.8s"><h3>EVE · the organization's agent</h3><p>Runs with the Multiplayer deployment. Acts only through each application's capabilities, under grants people issued, each revocable.</p></div>
+<div class="row">
+ <div class="box base fade" style="animation-delay:2.4s"><h3>FX workers in unkernel machines</h3><p>real files, real commands, exit codes as evidence</p></div>
+ <div class="box base fade" style="animation-delay:2.7s"><h3>FeltKit · AppPort · FeltDB</h3><p>identity, data, capabilities, grants, deployment</p></div>
+</div>
+</div></body></html>

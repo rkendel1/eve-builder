@@ -1,0 +1,10 @@
+component fleet started (/_fleet/)
+component deployer started (/_deployer/)
+agent "eve" built
+  App        http://localhost:3000  (--port)
+  Dashboard  http://localhost:3000/_feltkit/#token=…
+  AppPort    http://localhost:3000/appport  (22 capabilities)
+  MCP        http://localhost:3000/mcp  (agents; needs a session from `feltkit session create --type agent`)
+  State      /home/user/eve-builder/.feltkit/development/state  (FeltDB 0.25.0, local)
+  Functions  88 from feltkit/  collections: participants, channels, channelMembers, messages, reactions, attachments, presence, agentRequests, sharedObjects, activity, objectives, machines, foundryTasks, checks, artifacts, journal, deployTargets, deployments
+  Ready in 7125ms. Edit feltkit/*.ts to reload. Ctrl+C to stop.

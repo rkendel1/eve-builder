@@ -1,0 +1,34 @@
+const { browser, record, sleep, type } = require("./lib.cjs");
+const V = "/tmp/claude-0/-home-user/cafa3b79-c825-54e4-bb56-dbc8298dd03c/scratchpad/video";
+(async () => {
+  const { ctx, page } = await browser(V + "/rec/prof-ada");
+  await page.goto("http://localhost:3000/?as=ada");
+  const side = page.locator("nav.sidebar");
+  await side.getByText("general", { exact: true }).waitFor({ timeout: 60000 });
+  await side.getByText("general", { exact: true }).click();
+  await sleep(1500);
+  const r = record(V + "/clips/t2.mp4");
+  await sleep(2000);
+  await side.getByText("launch-q1", { exact: true }).click(); r.mark("launch"); await sleep(5000);
+  await page.screenshot({ path: V + "/rec/s2-launch.png" });
+  const t = page.locator(".thread-link").first();
+  if (await t.count()) { await t.click(); r.mark("thread"); await sleep(5000); await page.screenshot({ path: V + "/rec/s2-thread.png" }); }
+  await side.getByText("design-crit", { exact: true }).click(); r.mark("private"); await sleep(3500);
+  await side.getByText("Maya Chen", { exact: true }).click(); r.mark("dm"); await sleep(3500);
+  await page.screenshot({ path: V + "/rec/s2-dm.png" });
+  await page.getByRole("button", { name: /Members/ }).click(); r.mark("members"); await sleep(3500);
+  await side.getByText("Workspace settings").click(); r.mark("settings"); await sleep(2500);
+  await page.screenshot({ path: V + "/rec/s2-settings.png" });
+  await page.getByPlaceholder("Name (e.g. Launch site)").scrollIntoViewIfNeeded();
+  await type(page, "input[placeholder^='Name (e.g.']", "Launch site", 60);
+  await type(page, "input[placeholder^='Vercel project id']", "prj_northwind_launch", 40);
+  await type(page, "input[placeholder^='Vercel team id']", "team_northwind", 40);
+  await sleep(800);
+  await page.getByRole("button", { name: "Add target" }).click(); r.mark("target-added"); await sleep(3000);
+  await page.screenshot({ path: V + "/rec/s2-target.png" });
+  await page.locator("text=Open Studio").scrollIntoViewIfNeeded().catch(() => {});
+  await sleep(4000); r.mark("operator");
+  await page.screenshot({ path: V + "/rec/s2-operator.png" });
+  await r.stop();
+  await ctx.close();
+})().catch((e) => { console.error(e); process.exit(1); });
