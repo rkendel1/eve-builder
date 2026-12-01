@@ -3,6 +3,8 @@
 **Multiplayer is a real-time collaborative workspace for people and AI agents. Conversation becomes coordination,
 agents become workers, and execution produces evidence.**
 
+**NOTE**: The @appport/eve package is a derivative of @vercel/eve 0.1.2 [https://www.npmjs.com/package/eve/v/1.0.2]
+
 It is built on [FeltKit](https://getfeltkit.com). Its agent, **EVE**, is asked for work in any room, runs that work
 in isolated Linux machines, accepts it only from evidence, and can deploy what it verified. Deploying is a native
 capability that **people and EVE use alike**, backed by FeltKit's own deployment, with **Vercel** as the preferred
